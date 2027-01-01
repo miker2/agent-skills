@@ -37,8 +37,30 @@ def check_python_import(py_bin, mod_name):
     return None
 
 
+def check_python_imports(py_bin, mod_names):
+    if not py_bin:
+        return None
+    joined = ", ".join(mod_names)
+    try:
+        r = subprocess.run(
+            [py_bin, "-c", f"import {joined}; print('ok')"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=8,
+        )
+        if r.returncode == 0:
+            return f"{py_bin} ({joined})"
+    except Exception:
+        pass
+    return None
+
+
 def find_python_candidates():
     cands = [sys.executable, shutil.which("python3")]
+    venv_pcb = os.path.abspath(os.path.join(".venv-pcb", "bin", "python"))
+    if os.path.isfile(venv_pcb):
+        cands.append(venv_pcb)
     home = os.path.expanduser("~")
     for p in (
         os.path.join(home, "miniconda3/bin/python"),
@@ -115,6 +137,15 @@ def main():
         "Installed automatically with KiCad (`python3-pcbnew` on Debian/Ubuntu)")
 
     # Optional / recommended tools
+    pdrop_loc = next(
+        (check_python_imports(p, ("pcbnew", "numpy", "scipy"))
+         for p in py_cands if check_python_imports(p, ("pcbnew", "numpy", "scipy"))),
+        None,
+    )
+    add("Power-Drop Solver (pcbnew+numpy+scipy)", "Gate 3A", False, pdrop_loc,
+        "uv venv --python /usr/bin/python3 --system-site-packages .venv-pcb && uv pip install -p .venv-pcb numpy scipy",
+        "Estimate copper drop analytically from track width/length")
+
     ff_loc = next((check_python_import(p, "mom") for p in py_cands if check_python_import(p, "mom")), None) or shutil.which("fieldforge-mom")
     add("FieldForge (mom)", "Gate 5", False, ff_loc,
         "Install FieldForge into a Python/conda env (e.g. `pip install fieldforge` or clone upstream repo)",
