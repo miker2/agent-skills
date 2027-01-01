@@ -1,0 +1,12 @@
+{
+  "name": "agent-skills",
+  "version": "1.0.0",
+  "description": "Personal collection of portable Agent Skills (SKILL.md open standard) compatible with Google Antigravity, Claude Code, and OpenAI Codex.",
+  "author": {
+    "name": "Michael Rose"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/miker2/agent-skills"
+  }
+}
