@@ -37,9 +37,18 @@ def collect_smd_pads(board):
                 continue
             px, py = pcbnew.ToMM(p.GetPosition().x), pcbnew.ToMM(p.GetPosition().y)
             sx, sy = pcbnew.ToMM(p.GetSize().x), pcbnew.ToMM(p.GetSize().y)
-            rot = p.GetOrientationDegrees() % 180
-            hw, hh = (sx / 2.0, sy / 2.0) if (rot < 45 or rot > 135) else (sy / 2.0, sx / 2.0)
-            pads.append((ref, val, p.GetNumber(), p.GetNetname(), px, py, hw, hh))
+            hw, hh = sx / 2.0, sy / 2.0
+            rot_rad = math.radians(p.GetOrientationDegrees())
+            shape = p.GetShape()
+            if shape == pcbnew.PAD_SHAPE_CIRCLE:
+                r = min(hw, hh)
+            elif shape == pcbnew.PAD_SHAPE_OVAL:
+                r = min(hw, hh)
+            elif shape == pcbnew.PAD_SHAPE_ROUNDRECT:
+                r = pcbnew.ToMM(p.GetRoundRectCornerRadius())
+            else:
+                r = 0.0
+            pads.append((ref, val, p.GetNumber(), p.GetNetname(), px, py, hw, hh, r, rot_rad))
     return pads
 
 
@@ -47,10 +56,17 @@ def min_via_to_smd_pad(vx, vy, vd, vdr, smd_pads):
     min_cu = 999.0
     min_dr = 999.0
     best = None
-    for ref, val, pnum, pn, px, py, hw, hh in smd_pads:
-        dx = max(0.0, abs(vx - px) - hw)
-        dy = max(0.0, abs(vy - py) - hh)
-        dist = math.hypot(dx, dy)
+    for ref, val, pnum, pn, px, py, hw, hh, r, rot_rad in smd_pads:
+        # Rotate via center into pad's local coordinate frame (handles arbitrary pad rotation)
+        rx0, ry0 = vx - px, vy - py
+        c, s = math.cos(rot_rad), math.sin(rot_rad)
+        lx = abs(rx0 * c - ry0 * s)
+        ly = abs(rx0 * s + ry0 * c)
+        # Exact signed distance to a rounded rectangle of half-size (hw, hh) and corner radius r
+        # (reduces to exact circle when r == hw == hh, exact stadium for oval, exact rect when r == 0)
+        qx = max(0.0, lx - (hw - r))
+        qy = max(0.0, ly - (hh - r))
+        dist = max(0.0, math.hypot(qx, qy) - r)
         cu = dist - vd / 2.0
         dr = dist - vdr / 2.0
         if cu < min_cu:
