@@ -24,6 +24,16 @@ End-to-end 9-gate verification workflow for KiCad PCB projects prior to fabricat
 
 ---
 
+## Ground Rules (from boards that passed and should not have)
+
+Read [lessons_learned.md](./references/lessons_learned.md) before starting. It lists defects that got past these gates and the check that now covers each.
+
+- **Evidence must come from the routed board.** A simulation of typed-in width and gap says nothing about the layout. Run Gate 4A before Gate 5.
+- **A tool that could not run is not a pass.** Report the gate as not verified.
+- **Regenerate, never reuse.** Delete old SI, BOM and fab outputs first, and record the commit or file hash each report was made from.
+- **Get limits from the source.** Take skew, impedance, spacing and via limits from the SoC or module design guide and cite the table.
+- **Keep an issue log in the project** (`docs/ISSUE_LOG.md`): issue, how it was validated, fix, how the fix was verified. Add anything these gates missed to `lessons_learned.md`.
+
 ## The 9 Verification Gates
 
 Run gates in order. Do not advance to fabrication export until Gates 1–5 are green, and do not sign off an order until Gates 7–9 pass.
@@ -31,6 +41,8 @@ Run gates in order. Do not advance to fabrication export until Gates 1–5 are g
 ### Gate 1 — Schematic ERC & PCB DRC Zero-Tolerance
 - Run [audit_pcb_dfm.py](./scripts/audit_pcb_dfm.py) with `--sch <root.kicad_sch> --pcb <board.kicad_pcb>`.
 - **Pass criteria:** `0` ERC errors, `0` ERC warnings, `0` DRC errors, `0` DRC warnings, `0` unconnected items, `0` dangling tracks or vias (`--severity-all`).
+- Also run `kicad-cli pcb drc --schematic-parity --severity-all` and explain every entry. Stale footprint fields (for example an old connector MPN) only show up here.
+- 0 DRC is only as good as the rules. If the project has differential pairs, it needs rules for pair gap, uncoupled length and skew. Start from [diff_pair_rules.kicad_dru](./references/diff_pair_rules.kicad_dru): copy it to `<project>.kicad_dru` and change the net class name and limits. Test new rules on a board known to be bad.
 
 ### Gate 2 — Reference Plane, Strict Via-DFM, Silkscreen & Value Consistency
 Handled automatically by [audit_pcb_dfm.py](./scripts/audit_pcb_dfm.py):
@@ -42,26 +54,44 @@ Handled automatically by [audit_pcb_dfm.py](./scripts/audit_pcb_dfm.py):
 
 ### Gate 3 — Electrical Pinout, Level-Shifting & Sync Review
 Manually verify critical schematic nets against datasheets (see [bench_and_schematic_signoff.md](./references/bench_and_schematic_signoff.md)):
-- Worst-case power rail budget & load-switch / LDO voltage-drop margin at the load connector.
+- Worst-case power rail budget & load-switch / LDO voltage-drop margin at the load connector. Start from the regulator's **minimum** Vref and resistor tolerance, then subtract switch Rds(on) and copper drop.
+- **Gate 3A, copper drop:** run [audit_power_drop.py](./scripts/audit_power_drop.py) for every supply, from source pad to each load pad at peak current. It includes pours, tracks and vias.
+- Buck converters: input capacitor beside VIN/GND on the same layer, switch node on one layer, feedback taken at the output capacitor.
+- Every 0 Ω or DNP option resistor: list each driver on both sides and its power-up state, and confirm no fitted combination lets two outputs fight.
+- Trace every GPIO used by firmware, device tree overlays and probe scripts to its net.
 - Every level shifter's supply rail, direction pin, 5 V / 3.3 V input tolerance, and tri-state (`~OE`) gating so shared buses (e.g., SPI `MISO`) never contend.
 - Pull-down / pull-up resistors on active-high/low interrupts, chip-selects, enables, and reset lines.
 - Hardware trigger / `FSYNC` / `CLKIN` isolation (confirm external triggers reach all sensors identically without back-driving or clobbering clock inputs).
 - ESD diode capacitance vs. interface Nyquist frequency (e.g., `< 0.5 pF` for multi-Gbps MIPI/USB/PCIe).
 
 ### Gate 4 — High-Speed Geometry, Delay Skew & Parallel Crosstalk Extraction
+
+**Gate 4A, pair topology (blocking).** Run [audit_diff_pairs.py](./scripts/audit_diff_pairs.py). It exits 1 on failure:
+```bash
+/usr/bin/python3 scripts/audit_diff_pairs.py --pcb board.kicad_pcb \
+  --reference F.Cu=In1.Cu --reference B.Cu=In2.Cu \
+  --clock-group 'CSI[01]_=CSI0_CLK' --max-clock-ps 26.7 --max-pn-ps 1 --json-out sim/diff_pairs.json
+```
+- It checks that P and N run together, that GND copper exists under them, equal via counts, GND vias at layer changes, skew, and spacing to other nets.
+- Name a reference for every layer that carries a pair. Undeclared layers fail.
+- Run it again after the last copper change, because a later autoroute or pour can cut the reference.
+- Look at a plot of only the pair nets. A healthy pair looks like one line.
+
+**Gate 4B, lengths and crosstalk.**
 Run [audit_si_geometry.py](./scripts/audit_si_geometry.py):
 - Auto-detects `_P`/`_N` differential pairs (or `--diff-prefix` / `--bus-regex`), computes exact layer-weighted propagation delay (`ps`), via counts, intra-pair skew (`mm`, `ps`, `% UI` at `--data-rate-gbps`), and inter-pair lane spread.
 - Scans every same-layer net pair for parallel crosstalk runs (`edge_gap <= 0.5 mm`, `run >= 2.0 mm`) and writes `sim/routed_si_geometry.json`.
 
 ### Gate 5 — Full-Wave EM / SI & EMI Simulation (FieldForge & Antmicro)
 Run [run_fieldforge_si.py](./scripts/run_fieldforge_si.py) using the exact fab stackup (see [stackup_presets.md](./references/stackup_presets.md)):
+- Only after Gate 4A passes. Pass the **measured** width and gap, and first check the solver on a known 50 Ω line for the stackup (see the cross-check in `lessons_learned.md`).
 - Computes full-wave planar Method-of-Moments `Zdiff`/`Z0`, `Sdd11`, `Sdd21`, `Scd21`, and worst-case `NEXT`/`FEXT` crosstalk from Gate 4's extracted geometry.
 - Exports IEEE Touchstone `.s4p`/`.s2p` models, `sim/fieldforge_em_results.json`, and `sim/fieldforge_sparam_plot.png`.
 - **Mandatory check:** Verify inner-layer differential pairs have an outer-layer GND pour (e.g., flooded `B.Cu` GND under `In2.Cu`) so impedance does not jump from `~95 Ω` to `130+ Ω` and crosstalk stays `< -30 dB` at Nyquist.
 - If Antmicro `si-wrapper` / `gerber2ems` is installed, run cross-validation slices on critical transitions and verify embedded stackup dielectric thicknesses/εr in `.kicad_pcb` match the fab preset.
 
 ### Gate 6 — Sourcing, KiCost Live BOM & Cost-Down Analysis
-1. Confirm every populated schematic symbol embeds `manf`, `manf#`, and vendor/LCSC part numbers (`--require-lcsc`).
+1. Confirm every populated schematic symbol embeds `manf`, `manf#`, and vendor/LCSC part numbers (`--require-lcsc`). Then **resolve every code** on the supplier site and compare description, package and stock. A code that is present can still be the wrong part.
 2. Run `kicost` (if installed) to generate live Digi-Key / Mouser / LCSC pricing (`docs/<proj>-kicost.xlsx`) and flag any `NonStk` or allocation-constrained parts immediately.
 3. Produce a Pareto cost-down summary (`docs/COST_DOWN_ANALYSIS.md`):
    - Top 4–5 BOM cost drivers and drop-in pin-compatible alternatives.

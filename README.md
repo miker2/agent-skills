@@ -8,7 +8,7 @@ A personal, cross-device repository of reusable skills following the open **Agen
 
 | Skill | Summary | Key Tools / Scripts |
 |---|---|---|
-| [`pcb-design-audit`](skills/pcb-design-audit/SKILL.md) | 9-gate post-layout KiCad PCB audit & pre-order sign-off: ERC/DRC, unbroken GND plane, strict Via-to-SMD dam & VIPPO audit, silkscreen & Value parity, high-speed diff skew & crosstalk extraction, FieldForge full-wave MoM EM sim, KiCost BOM/cost-down, parity-verified PCBA export, NextPCB HQDFM + live JLCPCB 3D inspection, and bench checks. | `check_prerequisites.py`, `audit_pcb_dfm.py`, `audit_si_geometry.py`, `run_fieldforge_si.py`, `export_pcba_package.py` |
+| [`pcb-design-audit`](skills/pcb-design-audit/SKILL.md) | 9-gate post-layout KiCad PCB audit & pre-order sign-off: ERC/DRC, unbroken GND plane, strict Via-to-SMD dam & VIPPO audit, silkscreen & Value parity, blocking diff-pair topology check (coupling, reference copper, via parity, skew), copper voltage-drop solve, crosstalk extraction, FieldForge full-wave MoM EM sim, KiCost BOM/cost-down, parity-verified PCBA export, NextPCB HQDFM + live JLCPCB 3D inspection, and bench checks. | `check_prerequisites.py`, `audit_pcb_dfm.py`, `audit_diff_pairs.py`, `audit_power_drop.py`, `audit_si_geometry.py`, `run_fieldforge_si.py`, `export_pcba_package.py` |
 
 ---
 
