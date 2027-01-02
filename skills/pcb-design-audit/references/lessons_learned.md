@@ -33,6 +33,7 @@ Use the last column as the check to run next time. Add a row whenever a review o
 | A cleanup step deleted a good 0.25 mm ground link: it assumed the wrong via diameter | DRC "unconnected" between two zones; then grouped all GND copper to find the isolated pad | True via size per source; test added | When DRC names only two zones, look for the small island, not the zones |
 | Connector labels hidden under fitted connectors | 3D render with parts fitted | Labels moved beside the parts | Look for every label in the render, not in the layer plot |
 | A second reviewer reported 64 thin via dams | Measured each with the true pad outline and with its bounding box; the report matched the boxes | One real case moved, 63 dismissed | Reproduce a reported number before acting on it |
+| 20 ESD parts turned 90° and 6 LEDs reversed in a placement file recorded as "live verified" | Zoomed 3D view, then the fab's footprint pads compared with the board's | Rotation offsets corrected, re-uploaded, rechecked | `audit_cpl_rotation.py` on every variant |
 
 ## Solver cross-check
 
