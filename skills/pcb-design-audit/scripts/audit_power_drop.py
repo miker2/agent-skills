@@ -134,7 +134,7 @@ def main():
     for name, amps in loads.items():
         at = nodes(name)
         if not any(comp[i] in fed for i in at):
-            sys.exit(f"{name} is not connected to the source")
+            sys.exit(f"{name} is not connected to the source (if DRC says it is, use a smaller --grid)")
         at = [i for i in at if comp[i] in fed]
         current[at] += amps / len(at)
     live = np.flatnonzero([c in fed for c in comp])

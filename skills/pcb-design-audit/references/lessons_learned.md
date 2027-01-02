@@ -27,8 +27,12 @@ Use the last column as the check to run next time. Add a row whenever a review o
 | Buck switch node on three layers, input capacitor 8 mm away | Layer list per net and capacitor to VIN pin distance | Re-placed as VIN cap, IC, inductor, output cap in a line; SW on one layer | Gate 3 buck checklist |
 | BOM codes pointing at a different or discontinued part | Looked up every supplier code and compared its description | Codes corrected in BOM.md | Gate 6: resolve every code, do not only check that one is present |
 | Connector MPN differed between schematic and footprint field | `kicad-cli pcb drc --schematic-parity` | Footprint field updated | Run parity; explain every entry |
-| A 0 Ω option resistor let two outputs fight | Read both datasheets' pin defaults for each option resistor | Still open: check the reset state, or fit 1k | For every 0 Ω/DNP option list each driver and its power-up state |
+| A 0 Ω option resistor let two outputs fight | Read both datasheets' pin defaults for each option resistor | 1k fitted instead | For every 0 Ω/DNP option list each driver and its power-up state |
 | Board support code toggled lines wired to another function | Traced each GPIO from code to module pin to net | Still open: recorded in the project's issue log | Trace firmware pin numbers to nets before ordering |
+| Regulator ground pin on one 0.2 mm spoke after the spoke rule was relaxed | Width of copper crossing a line just outside each pad | Solid pad connection and three more vias | `audit_pad_links.py` |
+| A cleanup step deleted a good 0.25 mm ground link: it assumed the wrong via diameter | DRC "unconnected" between two zones; then grouped all GND copper to find the isolated pad | True via size per source; test added | When DRC names only two zones, look for the small island, not the zones |
+| Connector labels hidden under fitted connectors | 3D render with parts fitted | Labels moved beside the parts | Look for every label in the render, not in the layer plot |
+| A second reviewer reported 64 thin via dams | Measured each with the true pad outline and with its bounding box; the report matched the boxes | One real case moved, 63 dismissed | Reproduce a reported number before acting on it |
 
 ## Solver cross-check
 
