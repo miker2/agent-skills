@@ -1,0 +1,14 @@
+name: Version bump
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: sh scripts/check_version_bump.sh "origin/$GITHUB_BASE_REF"

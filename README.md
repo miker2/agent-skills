@@ -66,6 +66,16 @@ cd "$HOME\repos\agent-skills"
 2. Put reusable CLI scripts in `skills/<new-skill-name>/scripts/` and bulky docs/checklists in `skills/<new-skill-name>/references/` using relative links (`./scripts/...`, `./references/...`), avoiding agent-specific slash commands so it works identically in Antigravity, Claude Code, and Codex.
 3. Add it to the table in this `README.md`, commit, push, and run `./install.sh` on each device.
 
+### Version bumps
+
+Any change under `skills/` needs a higher `version` in `plugin.json` than `main` has: patch for fixes, minor for new checks or skills, major for breaking changes. One bump per branch is enough. A pre-commit hook checks this; enable it once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+The same check runs on every pull request, so a clone without the hook is still caught.
+
 ---
 
 ## License
