@@ -34,11 +34,14 @@ Do **NOT** trust thumbnail-sized full-board screenshots. Always crop 2×–3× a
 
 ### A. Top-Side 3D Checks
 - **IC Pin-1 Dots (magenta/pink dot in JLCPCB 3D):** Must sit **dead-on** the white silkscreen Pin-1 triangle/dot on every SOT-23, SSOP, TSSOP, QFN, LGA, and USON package.
+- **Zoom until single pads are visible, on every package type.** At full-board zoom a USON-10 turned 90° looks fine. The body must cover its pad rows, and the LED `-` must sit on the cathode pad.
+- **Then check by numbers:** [audit_cpl_rotation.py](../scripts/audit_cpl_rotation.py) compares the fab's footprint pads with the board's for every part. Do not carry over rotation offsets marked "verified" without it.
 - **Common JLCPCB CCW CPL Rotation Offsets (from KiCad standard footprints):**
   - `TSSOP-16 / TSSOP-24` (TI `TCA9548A`, `SN74AVC4T245`): often **`-90°`**
   - `SOT-23-5 / SOT-23-6` (`SN74LV1T34`, `TPS563201`, `SN74LVC1T45`): often **`+180°`**; `AP2171WG-7`: often **`+270°`**
   - `SSOP-8` (`SN74LVC2G32`): often **`+270°`**
-  - `0603 LEDs` (`LTST-C190GKT`): often **`+180°`** (verify cathode green mark / dot is on Pad 1!)
+  - `0603 LEDs` (`LTST-C190GKT`): **`0°`** (the viewer's `-` must be on the cathode, KiCad pad 1; an earlier `+180°` here was wrong)
+  - `USON-10 2.5x1.0` (`TPD4E05U06DQAR`): **`+270°`**
   - `JST SH Vertical` (`BM08B-SRSS-TB`): often **`+180°`** (verify leads vs. mounting tabs!)
   - *Always verify empirically in the live 3D preview — vendor CAD origins change per LCSC part number!*
 - **DNP Components:** Confirm every intended DNP footprint (`J9`, optional jumpers) is visibly **empty** (bare gold pads).

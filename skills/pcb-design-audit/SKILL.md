@@ -48,6 +48,7 @@ Run gates in order. Do not advance to fabrication export until Gates 1–5 are g
 Handled automatically by [audit_pcb_dfm.py](./scripts/audit_pcb_dfm.py):
 - **Unbroken Reference Plane:** `--gnd-plane In1.Cu` must contain **`0` signal tracks**.
 - **Strict Via-to-SMD-Pad Dam:** Every via must have **`0` true VIPPO** (drill inside SMD pad), **`0` annular-ring overlaps (`< 0 mm`)**, and **`0` thin solder-mask dams (`< 0.12 mm` copper-to-copper)** unless the user explicitly pays for VIPPO (resin-plugged & capped).
+  - Measure against the **true pad shape**. Bounding boxes give false hits on rounded and circular pads. Check any reported violation against the real outline before moving vias. Run the script with the system Python that has `pcbnew`.
 - **Sensitive Component Keepouts:** Pass `--no-via-refs U10,L1,...` for MEMS IMUs, QFNs/LGAs, power inductors, and RF shields — verify `0` vias under their body bounding boxes and permanent KiCad native `No Vias` Rule Areas.
 - **Silkscreen Layer Audit (`F.SilkS` & `B.SilkS`):** Inspect every `gr_text` and visible footprint reference printed by the script. Verify **zero stray top-side labels** (`IMU`, `CAM`, `SYNC`, etc.) landed on `B.SilkS` (especially on single-sided-bottom designs).
 - **PCB ↔ Schematic Value Consistency:** Verify every `.kicad_pcb` footprint `Value` matches the schematic BOM (catches stale PCB strings after late part swaps).
@@ -55,7 +56,8 @@ Handled automatically by [audit_pcb_dfm.py](./scripts/audit_pcb_dfm.py):
 ### Gate 3 — Electrical Pinout, Level-Shifting & Sync Review
 Manually verify critical schematic nets against datasheets (see [bench_and_schematic_signoff.md](./references/bench_and_schematic_signoff.md)):
 - Worst-case power rail budget & load-switch / LDO voltage-drop margin at the load connector. Start from the regulator's **minimum** Vref and resistor tolerance, then subtract switch Rds(on) and copper drop.
-- **Gate 3A, copper drop:** run [audit_power_drop.py](./scripts/audit_power_drop.py) for every supply, from source pad to each load pad at peak current. It includes pours, tracks and vias.
+- **Gate 3A, copper drop:** run [audit_power_drop.py](./scripts/audit_power_drop.py) for every supply, from source pad to each load pad at peak current. It includes pours, tracks and vias. Use a `--grid` no wider than half the thinnest track; a coarser mesh reports "not connected" on nets that are fine.
+- **Gate 3B, high-current pads:** run [audit_pad_links.py](./scripts/audit_pad_links.py) on the regulator, its capacitors and the load switches. DRC accepts a regulator ground pin on one 0.2 mm spoke. If `min_resolved_spokes` was lowered to clear DRC, this check is mandatory.
 - Buck converters: input capacitor beside VIN/GND on the same layer, switch node on one layer, feedback taken at the output capacitor.
 - Every 0 Ω or DNP option resistor: list each driver on both sides and its power-up state, and confirm no fitted combination lets two outputs fight.
 - Trace every GPIO used by firmware, device tree overlays and probe scripts to its net.
